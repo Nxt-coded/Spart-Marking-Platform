@@ -1,0 +1,168 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated educator profile scoped strictly to the owning user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "AnswerKey": {
+      "title": "AnswerKey",
+      "description": "Saved official answer key with per-question mark weighting.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "marksPerQuestion": {
+          "type": "number"
+        },
+        "entryCount": {
+          "type": "number"
+        },
+        "entries": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "marksPerQuestion", "entryCount", "entries", "createdAt", "updatedAt"]
+    },
+    "ExamSession": {
+      "title": "ExamSession",
+      "description": "Graded examination record for a student paper.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "studentName": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "marksPerQuestion": {
+          "type": "number"
+        },
+        "totalAwarded": {
+          "type": "number"
+        },
+        "totalPossible": {
+          "type": "number"
+        },
+        "totalQuestions": {
+          "type": "number"
+        },
+        "pageCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "studentName",
+        "marksPerQuestion",
+        "totalAwarded",
+        "totalPossible",
+        "totalQuestions",
+        "pageCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExamPageRecord": {
+      "title": "ExamPageRecord",
+      "description": "Graded question ledger and annotation coordinates for a single exam page.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sessionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "pageNumber": {
+          "type": "number"
+        },
+        "sectionTitle": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "questions": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "sessionId", "pageNumber", "sectionTitle", "questions", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private educator profile documents."
+    },
+    "/answerKeys/{keyId}": {
+      "schema": { "$ref": "#/entities/AnswerKey" },
+      "description": "Saved teacher answer keys owned by the authenticated user."
+    },
+    "/examSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/ExamSession" },
+      "description": "Saved graded exam sessions owned by the authenticated user."
+    },
+    "/examSessions/{sessionId}/pages/{pageId}": {
+      "schema": { "$ref": "#/entities/ExamPageRecord" },
+      "description": "Per-page graded questions and normalized annotation coordinates."
+    }
+  }
+}

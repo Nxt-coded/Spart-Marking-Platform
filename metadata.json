@@ -1,0 +1,6 @@
+{
+  "name": "MarkSheet",
+  "description": "Upload photographed or PDF examination papers to automatically grade student responses, annotate every sheet with red marks and green answer highlights, and export a marked PDF.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

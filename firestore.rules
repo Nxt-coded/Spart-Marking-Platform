@@ -1,0 +1,235 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAnswerKey(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'marksPerQuestion', 'entryCount', 'entries', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'marksPerQuestion', 'entryCount', 'entries', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 160
+        && data.marksPerQuestion is number
+        && data.marksPerQuestion >= 1
+        && data.marksPerQuestion <= 100
+        && data.entryCount is number
+        && data.entryCount >= 0
+        && data.entryCount <= 300
+        && data.entries is map
+        && data.entries.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExamSession(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'title',
+          'studentName',
+          'marksPerQuestion',
+          'totalAwarded',
+          'totalPossible',
+          'totalQuestions',
+          'pageCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'title',
+          'studentName',
+          'marksPerQuestion',
+          'totalAwarded',
+          'totalPossible',
+          'totalQuestions',
+          'pageCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 200
+        && data.studentName is string
+        && data.studentName.size() <= 150
+        && data.marksPerQuestion is number
+        && data.marksPerQuestion >= 1
+        && data.marksPerQuestion <= 100
+        && data.totalAwarded is number
+        && data.totalAwarded >= 0
+        && data.totalPossible is number
+        && data.totalPossible >= 0
+        && data.totalQuestions is number
+        && data.totalQuestions >= 0
+        && data.totalQuestions <= 1000
+        && data.pageCount is number
+        && data.pageCount >= 1
+        && data.pageCount <= 50
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExamPageRecord(data, sessionId) {
+      return data.keys().hasAll(['ownerId', 'sessionId', 'pageNumber', 'sectionTitle', 'questions', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'sessionId', 'pageNumber', 'sectionTitle', 'scoreStampBox', 'questions', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.sessionId is string
+        && data.sessionId == sessionId
+        && data.pageNumber is number
+        && data.pageNumber >= 1
+        && data.pageNumber <= 100
+        && data.sectionTitle is string
+        && data.sectionTitle.size() <= 200
+        && (!('scoreStampBox' in data) || (
+          data.scoreStampBox is map
+          && data.scoreStampBox.keys().hasAll(['ymin', 'xmin', 'ymax', 'xmax'])
+          && data.scoreStampBox.keys().hasOnly(['ymin', 'xmin', 'ymax', 'xmax'])
+        ))
+        && data.questions is list
+        && data.questions.size() <= 100
+        && (data.questions.size() == 0 || data.questions[0] is map)
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /answerKeys/{keyId} {
+      allow get: if isSignedIn() && isValidId(keyId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(keyId)
+        && isValidAnswerKey(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(keyId)
+        && existing().ownerId == request.auth.uid
+        && isValidAnswerKey(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'marksPerQuestion', 'entryCount', 'entries', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(keyId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /examSessions/{sessionId} {
+      allow get: if isSignedIn() && isValidId(sessionId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(sessionId)
+        && isValidExamSession(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(sessionId)
+        && existing().ownerId == request.auth.uid
+        && isValidExamSession(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'studentName',
+          'marksPerQuestion',
+          'totalAwarded',
+          'totalPossible',
+          'totalQuestions',
+          'pageCount',
+          'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(sessionId) && existing().ownerId == request.auth.uid;
+
+      match /pages/{pageId} {
+        allow get: if isSignedIn()
+          && isValidId(sessionId)
+          && isValidId(pageId)
+          && existing().ownerId == request.auth.uid;
+        allow list: if isSignedIn()
+          && isValidId(sessionId)
+          && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(sessionId)
+          && isValidId(pageId)
+          && isValidExamPageRecord(incoming(), sessionId)
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/examSessions/$(sessionId))
+          && get(/databases/$(database)/documents/examSessions/$(sessionId)).data.ownerId == request.auth.uid;
+        allow update: if isVerifiedUser()
+          && isValidId(sessionId)
+          && isValidId(pageId)
+          && existing().ownerId == request.auth.uid
+          && isValidExamPageRecord(incoming(), sessionId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().sessionId == existing().sessionId
+          && incoming().pageNumber == existing().pageNumber
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['sectionTitle', 'scoreStampBox', 'questions', 'updatedAt'])
+          && exists(/databases/$(database)/documents/examSessions/$(sessionId))
+          && get(/databases/$(database)/documents/examSessions/$(sessionId)).data.ownerId == request.auth.uid;
+        allow delete: if isVerifiedUser()
+          && isValidId(sessionId)
+          && isValidId(pageId)
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}
